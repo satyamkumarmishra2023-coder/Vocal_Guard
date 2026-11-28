@@ -779,7 +779,6 @@ with st.sidebar:
     <div class="sb-badge"><span class="sb-dot-yellow">●</span> Chain — WhatsApp / Phone line</div>
     <div class="sb-badge"><span class="sb-dot-blue">●</span> Overlap — Borderline quality</div>
     <div class="sb-info">
-        Engine v6.1 · 63-file calibration<br>
         Test accuracy ~95%<br>
         Features: HNR · Shimmer · Jitter<br>
         JS Ratio · PitchSD · Voiced %
