@@ -403,7 +403,7 @@ if st.session_state["page"] == "welcome":
         '<div class="welcome-card anim-1">'
         '<div class="welcome-eyebrow">Acoustic Forensics · Built &amp; Deployed on Embarko</div>'
         '<div class="welcome-logo">VOCALGUARD</div>'
-        '<div class="welcome-headline">Catch AI-cloned WhatsApp voice notes in seconds.</div>'
+        '<div class="welcome-headline">Catch AI-cloned/Human voice notes in seconds.</div>'
         '<div class="welcome-desc">'
         'Real vocal-cord signal forensics right in your browser — detects synthetic '
         'clones even after heavy WhatsApp <code>.opus</code> compression. '
