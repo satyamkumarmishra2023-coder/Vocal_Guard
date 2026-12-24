@@ -1,6 +1,9 @@
-import streamlit as st
+import html
 import os
 import subprocess
+import tempfile
+import time
+import streamlit as st
 from engine import run_forensic_analysis
 
 # ─── Page Config ──────────────────────────────────────────────────────────────
@@ -10,6 +13,32 @@ st.set_page_config(
     layout="centered",
     initial_sidebar_state="collapsed"
 )
+
+# ─── Sample Config (exact match with GitHub repo paths on Linux) ──────────────
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+SAMPLE_DIR = os.path.join(BASE_DIR, "VOICE TEST FOLDER")
+ENGINE_GITHUB_URL = "https://github.com/satyamkumarmishra2023-coder/Vocal_Guard/blob/main/engine.py"
+
+SAMPLES = {
+    "Real Human (.mp3)": ("HUMAN_01.mp3", "audio/mpeg"),
+    "AI Clone (.mp3)": ("AI_CLONE.mp3", "audio/mpeg"),
+    "WhatsApp Real (.opus)": ("HUMAN_WHATSAPP.opus", "audio/ogg"),
+    "WhatsApp AI (.opus)": ("AI_WHATSAPP.opus", "audio/ogg"),
+}
+
+# ─── Session State Callbacks ──────────────────────────────────────────────────
+def use_upload():
+    st.session_state["active_source"] = "upload"
+    st.session_state.pop("sample_label", None)
+
+def use_sample(label: str):
+    st.session_state["active_source"] = "sample"
+    st.session_state["sample_label"] = label
+
+def clear_sample():
+    st.session_state.pop("active_source", None)
+    st.session_state.pop("sample_label", None)
+
 
 # ─── Global CSS ───────────────────────────────────────────────────────────────
 st.markdown("""
@@ -94,7 +123,6 @@ footer,
     visibility: hidden !important;
 }
 
-/* Keep header shell alive (holds sidebar button) */
 header[data-testid="stHeader"] {
     background: transparent !important;
     box-shadow: none !important;
@@ -105,7 +133,6 @@ header[data-testid="stHeader"] {
 /* ══════════════════════════════════════════
    SIDEBAR TOGGLE BUTTON — all Streamlit versions
    ══════════════════════════════════════════ */
-/* Collapsed state button */
 [data-testid="collapsedControl"],
 [data-testid="stSidebarCollapsedControl"] {
     display: flex !important;
@@ -115,7 +142,6 @@ header[data-testid="stHeader"] {
     z-index: 10000 !important;
 }
 
-/* Expanded state close button */
 [data-testid="stSidebarCollapseButton"] {
     display: flex !important;
     visibility: visible !important;
@@ -123,7 +149,6 @@ header[data-testid="stHeader"] {
     pointer-events: auto !important;
 }
 
-/* Button styling — both states */
 [data-testid="collapsedControl"] button,
 [data-testid="stSidebarCollapsedControl"] button,
 [data-testid="stSidebarCollapseButton"] button {
@@ -144,7 +169,6 @@ header[data-testid="stHeader"] {
     box-shadow: 0 0 16px rgba(0,180,210,0.35) !important;
 }
 
-/* SVG icons inside buttons */
 [data-testid="collapsedControl"] svg,
 [data-testid="stSidebarCollapsedControl"] svg,
 [data-testid="stSidebarCollapseButton"] svg {
@@ -172,7 +196,6 @@ header[data-testid="stHeader"] {
     color: var(--text) !important;
 }
 
-/* Sidebar scrollbar */
 [data-testid="stSidebar"]::-webkit-scrollbar { width: 3px; }
 [data-testid="stSidebar"]::-webkit-scrollbar-track { background: transparent; }
 [data-testid="stSidebar"]::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
@@ -272,12 +295,128 @@ header[data-testid="stHeader"] {
     font-size: 0.72rem !important;
 }
 
-/* File name after upload */
 [data-testid="stFileUploaderFileName"],
 .uploadedFileName {
     color: var(--text) !important;
     font-family: var(--mono) !important;
     font-size: 0.72rem !important;
+}
+
+/* ══════════════════════════════════════════
+   SAMPLE BUTTONS & DOWNLOAD BUTTON
+   ══════════════════════════════════════════ */
+.sample-head {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    color: var(--text-dim);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    margin: 1.1rem 0 0.45rem;
+}
+
+.stButton > button,
+.stDownloadButton > button {
+    background: var(--bg-card) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 7px !important;
+    color: var(--text) !important;
+    min-height: 2.65rem !important;
+    transition: border-color 0.2s, background 0.2s, box-shadow 0.2s !important;
+}
+
+.stButton > button p,
+.stDownloadButton > button p {
+    font-family: var(--mono) !important;
+    font-size: 0.7rem !important;
+    letter-spacing: 0.06em !important;
+    color: var(--text) !important;
+}
+
+.stButton > button:hover,
+.stDownloadButton > button:hover {
+    background: var(--bg-card2) !important;
+    border-color: var(--cyan) !important;
+    box-shadow: 0 0 12px rgba(0,180,210,0.16) !important;
+}
+
+.stButton > button[kind="primary"] {
+    background: rgba(0,180,210,0.12) !important;
+    border: 1px solid var(--cyan) !important;
+    box-shadow: 0 0 16px rgba(0,180,210,0.22) !important;
+}
+
+.stButton > button[kind="primary"] p {
+    color: var(--cyan) !important;
+}
+
+.sample-active-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    background: var(--bg-card2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--cyan);
+    border-radius: 5px;
+    padding: 0.48rem 0.85rem;
+    margin: 0.9rem 0 0.55rem;
+    font-family: var(--mono);
+    font-size: 0.64rem;
+    color: var(--text);
+    letter-spacing: 0.06em;
+}
+
+.sample-active-tag {
+    color: var(--cyan);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 0.58rem;
+}
+
+.live-proof {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 0.5rem 0.85rem;
+    margin: 0.6rem 0 1rem;
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    color: var(--text-dim);
+    letter-spacing: 0.06em;
+}
+
+.live-proof a {
+    color: var(--cyan) !important;
+    text-decoration: none;
+    border-bottom: 1px dotted var(--cyan-dim);
+}
+
+.live-proof a:hover {
+    opacity: 0.8;
+}
+
+/* ══════════════════════════════════════════
+   EXPANDER
+   ══════════════════════════════════════════ */
+[data-testid="stExpander"] {
+    background: var(--bg-card) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 8px !important;
+    margin-top: 1.5rem !important;
+}
+
+[data-testid="stExpander"] summary p {
+    font-family: var(--mono) !important;
+    font-size: 0.68rem !important;
+    letter-spacing: 0.12em !important;
+    text-transform: uppercase !important;
+    color: var(--cyan-dim) !important;
 }
 
 /* ══════════════════════════════════════════
@@ -301,6 +440,7 @@ header[data-testid="stHeader"] {
     position: relative;
     overflow: hidden;
     box-shadow: 0 0 24px rgba(0,180,210,0.10);
+    margin: 0.6rem 0;
 }
 .scan-box::after {
     content: '';
@@ -333,7 +473,7 @@ header[data-testid="stHeader"] {
     font-size: clamp(0.58rem, 1.6vw, 0.70rem);
     letter-spacing: 0.10em;
     text-transform: uppercase;
-    margin-bottom: 1.2rem;
+    margin: 0.7rem 0 1.1rem;
     border-left: 3px solid;
     word-break: break-word;
 }
@@ -356,7 +496,7 @@ header[data-testid="stHeader"] {
     padding: 1.6rem 1.5rem;
     position: relative;
     overflow: hidden;
-    margin-bottom: 1.5rem;
+    margin-bottom: 1rem;
 }
 .verdict-ai {
     background: linear-gradient(135deg, rgba(255,59,92,0.10) 0%, rgba(255,59,92,0.03) 100%);
@@ -569,13 +709,11 @@ header[data-testid="stHeader"] {
 /* ══════════════════════════════════════════
    STREAMLIT WIDGET OVERRIDES
    ══════════════════════════════════════════ */
-/* File uploader label */
 .stFileUploader label {
     color: var(--text) !important;
     font-family: var(--body) !important;
 }
 
-/* Select box */
 .stSelectbox label {
     color: var(--text) !important;
     font-family: var(--body) !important;
@@ -594,7 +732,6 @@ div[data-baseweb="select"] * {
     color: var(--text) !important;
     font-family: var(--mono) !important;
 }
-/* Dropdown menu */
 div[data-baseweb="popover"] {
     background: var(--bg-card) !important;
     border: 1px solid var(--border) !important;
@@ -607,13 +744,9 @@ div[data-baseweb="menu"] li:hover {
     background: var(--bg-card2) !important;
 }
 
-/* Alert / info boxes */
 .stAlert { border-radius: 5px !important; }
-
-/* Spinner */
 .stSpinner > div { border-top-color: var(--cyan) !important; }
 
-/* Markdown paragraphs */
 div[data-testid="stMarkdownContainer"] p {
     font-family: var(--body) !important;
     color: var(--text) !important;
@@ -661,7 +794,6 @@ div[data-testid="stMarkdownContainer"] p {
     margin-top: 0.75rem;
 }
 
-/* Target label */
 .sb-target {
     font-family: var(--mono);
     font-size: 0.62rem;
@@ -671,15 +803,12 @@ div[data-testid="stMarkdownContainer"] p {
 }
 
 /* ══════════════════════════════════════════
-   GLOBAL SCROLLBAR
+   GLOBAL SCROLLBAR & ANIMATIONS
    ══════════════════════════════════════════ */
 ::-webkit-scrollbar { width: 4px; height: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
 
-/* ══════════════════════════════════════════
-   FADE-IN ANIMATION
-   ══════════════════════════════════════════ */
 @keyframes fadeUp {
     from { opacity: 0; transform: translateY(8px); }
     to   { opacity: 1; transform: translateY(0); }
@@ -730,7 +859,6 @@ def render_flag(flag_text: str) -> str:
                               "PITCHSD-FLAT", "HNR-HIGH+AI", "OVERLAP-AI", "CHAIN-AI",
                               "CHAIN-DETECTED: CHAIN", "CHAIN-DETECTED: DIRECT",
                               "CHAIN-DETECTED: OVERLAP"]):
-        # Chain detected line gets its own class
         if "CHAIN-DETECTED" in t:
             if "DIRECT" in t:
                 return _flag_html("flag-chain-direct", "🟢", t)
@@ -756,7 +884,7 @@ def _flag_html(cls: str, icon: str, text: str) -> str:
     return f"""
     <div class="flag-item {cls}">
         <span class="flag-dot">{icon}</span>
-        <span>{text}</span>
+        <span>{html.escape(text)}</span>
     </div>"""
 
 
@@ -802,36 +930,135 @@ st.markdown('<div class="upload-label">▸ Upload Audio Evidence</div>', unsafe_
 uploaded_file = st.file_uploader(
     "MP3 · WAV · OGG · OPUS (WhatsApp) · M4A",
     type=["mp3", "wav", "ogg", "opus", "m4a"],
-    label_visibility="visible"
+    label_visibility="visible",
+    on_change=use_upload,
 )
 
-if uploaded_file is not None:
-    # ── Save + convert ───────────────────────────────────────────────
-    temp_path = f"temp_upload_{uploaded_file.name}"
-    with open(temp_path, "wb") as f:
-        f.write(uploaded_file.getbuffer())
+# ─── Quick Sample Selector ────────────────────────────────────────────────────
+st.markdown(
+    '<div class="sample-head">▸ No audio handy? Tap a live test sample (runs through the exact same engine)</div>',
+    unsafe_allow_html=True
+)
+selected_sample = st.session_state.get("sample_label") if st.session_state.get("active_source") == "sample" else None
 
-    analysis_path = temp_path
-    if uploaded_file.name.endswith((".opus", ".m4a")):
-        converted_path = temp_path.replace(".opus", ".mp3").replace(".m4a", ".mp3")
-        try:
-            subprocess.run(["ffmpeg", "-y", "-i", temp_path, converted_path],
-                           capture_output=True, check=False)
-            analysis_path = converted_path
-        except Exception:
-            pass
+cols = st.columns(2)
+for i, label in enumerate(SAMPLES):
+    is_active = (selected_sample == label)
+    cols[i % 2].button(
+        label,
+        key=f"sample_btn_{i}",
+        type="primary" if is_active else "secondary",
+        width="stretch",
+        on_click=use_sample,
+        args=(label,),
+    )
 
-    # ── Scanning animation ────────────────────────────────────────────
+# ─── Resolve Active Audio Source ──────────────────────────────────────────────
+audio_bytes = None
+audio_name = None
+audio_mime = None
+is_sample_mode = False
+
+if st.session_state.get("active_source") == "sample" and selected_sample in SAMPLES:
+    fname, audio_mime = SAMPLES[selected_sample]
+    fpath = os.path.join(SAMPLE_DIR, fname)
+    if os.path.exists(fpath):
+        with open(fpath, "rb") as f:
+            audio_bytes = f.read()
+        audio_name = fname
+        is_sample_mode = True
+    else:
+        st.markdown(
+            _flag_html("flag-warn", "⚠", f"Sample file not found: {fname}"),
+            unsafe_allow_html=True
+        )
+elif uploaded_file is not None:
+    audio_bytes = uploaded_file.getvalue()
+    audio_name = uploaded_file.name
+    ext = os.path.splitext(audio_name)[1].lower()
+    mime_map = {
+        ".mp3": "audio/mpeg",
+        ".wav": "audio/wav",
+        ".ogg": "audio/ogg",
+        ".opus": "audio/ogg",
+        ".m4a": "audio/mp4",
+    }
+    audio_mime = mime_map.get(ext)
+
+
+# ─── Analyze Active Audio ─────────────────────────────────────────────────────
+if audio_bytes and audio_name:
+    safe_name = os.path.basename(audio_name)
+    _, ext = os.path.splitext(safe_name)
+    ext = ext.lower()
+
+    source_tag = "LIVE SAMPLE" if is_sample_mode else "UPLOADED EVIDENCE"
+    st.markdown(f"""
+    <div class="sample-active-bar">
+        <span><span class="sample-active-tag">{source_tag} · </span>{html.escape(safe_name)}</span>
+        <span style="color:var(--text-dim)">{len(audio_bytes) / 1024:.1f} KB</span>
+    </div>
+    """, unsafe_allow_html=True)
+
+    # ── Scanning animation + isolated temp directory ──────────────────
     scan_ph = st.empty()
     scan_ph.markdown("""
     <div class="scan-box">
         <div class="scan-text">⬡ Initialising acoustic analysis ⬡</div>
     </div>""", unsafe_allow_html=True)
 
-    with st.spinner(""):
-        r = run_forensic_analysis(analysis_path)
+    playback_bytes = audio_bytes
+    playback_mime = audio_mime
+    t0 = time.perf_counter()
 
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        temp_path = os.path.join(tmp_dir, safe_name)
+        with open(temp_path, "wb") as f:
+            f.write(audio_bytes)
+
+        analysis_path = temp_path
+        if ext in (".opus", ".m4a"):
+            converted_path = os.path.join(tmp_dir, "converted_audio.mp3")
+            try:
+                res = subprocess.run(
+                    ["ffmpeg", "-y", "-loglevel", "error", "-i", temp_path, converted_path],
+                    capture_output=True,
+                    check=False,
+                )
+                if res.returncode == 0 and os.path.exists(converted_path) and os.path.getsize(converted_path) > 0:
+                    analysis_path = converted_path
+                    # Converted MP3 ensures smooth playback on Safari/iOS as well as Chrome/Android
+                    with open(converted_path, "rb") as cf:
+                        playback_bytes = cf.read()
+                    playback_mime = "audio/mpeg"
+            except Exception:
+                pass
+
+        with st.spinner(""):
+            r = run_forensic_analysis(analysis_path)
+
+    elapsed = time.perf_counter() - t0
     scan_ph.empty()
+
+    # ── Audio Player (works on desktop + mobile, Safari + Chrome) ─────
+    st.audio(playback_bytes, format=playback_mime)
+
+    # ── Sample Verification Controls ──────────────────────────────────
+    if is_sample_mode:
+        dl_col, clr_col = st.columns([3, 1])
+        dl_col.download_button(
+            label=f"⬇ Download {safe_name} (rename & re-upload to verify)",
+            data=audio_bytes,  # Raw untouched file (.opus/.mp3)
+            file_name=safe_name,
+            mime=audio_mime or "application/octet-stream",
+            width="stretch",
+        )
+        clr_col.button(
+            "✕ Clear",
+            key="clear_sample_btn",
+            width="stretch",
+            on_click=clear_sample,
+        )
 
     if r.get("error"):
         st.markdown(_flag_html("flag-warn", "⚠", f"Analysis Error: {r['error']}"),
@@ -906,6 +1133,10 @@ if uploaded_file is not None:
             </div>
             <div class="verdict-warning">{v_warn}</div>
         </div>
+        <div class="live-proof anim-2">
+            <span>⚡ Computed live in {elapsed:.2f}s · Zero hardcoded results</span>
+            <a href="{ENGINE_GITHUB_URL}" target="_blank">Inspect engine.py on GitHub ↗</a>
+        </div>
         """, unsafe_allow_html=True)
 
         # ── Acoustic Metrics ──────────────────────────────────────────
@@ -964,7 +1195,7 @@ if uploaded_file is not None:
                     unsafe_allow_html=True)
         st.markdown(f"""
         <div class="profile-card anim-3">
-            <span class="profile-name">⬡ {r['closest_profile']}</span>
+            <span class="profile-name">⬡ {html.escape(str(r['closest_profile']))}</span>
             <span class="profile-dist">dist: {r['profile_distance']}</span>
         </div>
         """, unsafe_allow_html=True)
@@ -976,19 +1207,20 @@ if uploaded_file is not None:
             flags_html = "".join(render_flag(f) for f in r["flags"])
             st.markdown(f'<div class="anim-4">{flags_html}</div>', unsafe_allow_html=True)
 
-    # ── Cleanup ────────────────────────────────────────────────────────
-    for path in {temp_path, analysis_path}:
-        if path and os.path.exists(path):
-            try:
-                os.remove(path)
-            except Exception:
-                pass
-
 else:
     st.markdown("""
     <div class="empty-state">
         <div class="empty-icon">📡</div>
         <div class="empty-title">Awaiting Audio Evidence</div>
-        <div class="empty-sub">MP3 · WAV · OGG · OPUS · M4A</div>
+        <div class="empty-sub">Upload your own clip or tap a sample above</div>
     </div>
     """, unsafe_allow_html=True)
+
+# ─── Engine Transparency Expander ─────────────────────────────────────────────
+with st.expander("How the Forensic Engine & 100+ Dataset Work"):
+    st.markdown(f"""
+- **Pipeline:** Audio is normalized (`ffmpeg` converts compressed `.opus` / `.m4a`), classified into a recording chain (`DIRECT`, `CHAIN`, or `OVERLAP`), and passed through live acoustic feature extraction inside `engine.py`.
+- **Biomarkers:** Harmonic-to-Noise Ratio (`HNR`), `Shimmer`, `Jitter`, `JS Ratio`, `Pitch SD`, mean `F0`, and `Voiced %` are scored against profiles calibrated on a custom **100+ real and AI-cloned voice dataset**.
+- **Anti-hardcoding verification:** Both `WhatsApp Real (.opus)` and `WhatsApp AI (.opus)` share the exact same container format — download any sample above, rename it to anything, and re-upload to confirm the same live result.
+- **Source code:** [View `engine.py` on GitHub]({ENGINE_GITHUB_URL})
+    """)
